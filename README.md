@@ -284,7 +284,7 @@ template:
 ```bash
 docker-compose down # 删除容器
 docker-compose pull # 更新镜像
-git pull --tags origin master:master	#更新代码，代码不在容器中，所以要手动更新
+git pull --tags origin master:master    #更新代码，代码不在容器中，所以要手动更新
 docker-compose up -d # 重新运行
 #如果git 拉取失败可以执行如下命令，重新拉取
 git fetch --all
@@ -376,6 +376,37 @@ cards:
 
   更新电费余额不足提醒，在.env里设置提醒余额。目前我是用[pushplus](https://www.pushplus.plus/)的方案，注册pushplus然后，获取token，通知给谁就让谁注册并将token填到.env中
   token获取方法参考[https://cloud.tencent.com/developer/article/2139538](https://cloud.tencent.com/developer/article/2139538)
+
+## 6）n8n 集成部署
+
+如果你想在 n8n 自动化工作流中使用电费查询功能，项目提供了专门的 n8n 集成脚本。
+
+### 快速使用
+
+```bash
+cd scripts
+python n8n_electricity_fetcher.py --phone 你的手机号 --password 你的密码 --days 7
+```
+
+脚本会返回标准 JSON 格式的电费数据，可以直接在 n8n 工作流中使用。
+
+### 主要特点
+
+- ✅ 返回标准 JSON 格式，方便 n8n 处理
+- ✅ 支持命令行参数，易于集成
+- ✅ 可获取电费余额、每日用电量、历史数据
+- ✅ 支持多个电表用户
+- ✅ 适合每日定时任务
+
+### n8n 工作流示例
+
+1. **Cron 节点**：每天 7:00 触发
+2. **Execute Command 节点**：运行查询脚本
+3. **Set 节点**：解析 JSON 数据
+4. **IF 节点**：判断余额是否充足
+5. **Email/Webhook 节点**：发送通知
+
+详细的 n8n 集成文档请查看 [N8N_INTEGRATION.md](N8N_INTEGRATION.md)
 
 # 其他
 
