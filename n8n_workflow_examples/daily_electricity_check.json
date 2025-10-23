@@ -1,0 +1,138 @@
+{
+  "name": "国网电费每日查询",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "name": "每天早上7点触发",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "command": "cd /path/to/project/scripts && python3 n8n_electricity_fetcher.py --phone \"{{$env.SGCC_PHONE}}\" --password \"{{$env.SGCC_PASSWORD}}\" --days 7"
+      },
+      "name": "执行电费查询",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const stdout = $input.item.json.stdout;\nconst data = JSON.parse(stdout);\nreturn { json: data };"
+      },
+      "name": "解析JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.users[0].balance}}",
+              "operation": "smaller",
+              "value2": 50
+            }
+          ]
+        }
+      },
+      "name": "余额是否小于50元",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@yourdomain.com",
+        "toEmail": "your-email@example.com",
+        "subject": "⚠️ 电费余额不足提醒",
+        "text": "您好！\n\n您的电费余额已低于预警线：\n\n当前余额：{{$json.users[0].balance}} 元\n昨日用电：{{$json.users[0].last_daily.usage}} kWh\n用电日期：{{$json.users[0].last_daily.date}}\n\n请及时充值，以免影响用电。",
+        "options": {}
+      },
+      "name": "发送邮件提醒",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1050, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://www.pushplus.plus/send",
+        "authentication": "none",
+        "requestMethod": "POST",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"token\": \"{{$env.PUSHPLUS_TOKEN}}\",\n  \"title\": \"⚠️ 电费余额不足\",\n  \"content\": \"当前余额：{{$json.users[0].balance}} 元<br>昨日用电：{{$json.users[0].last_daily.usage}} kWh<br>用电日期：{{$json.users[0].last_daily.date}}\",\n  \"template\": \"html\"\n}"
+      },
+      "name": "发送微信通知",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1050, 400]
+    }
+  ],
+  "connections": {
+    "每天早上7点触发": {
+      "main": [
+        [
+          {
+            "node": "执行电费查询",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "执行电费查询": {
+      "main": [
+        [
+          {
+            "node": "解析JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "解析JSON": {
+      "main": [
+        [
+          {
+            "node": "余额是否小于50元",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "余额是否小于50元": {
+      "main": [
+        [
+          {
+            "node": "发送邮件提醒",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "发送微信通知",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
